@@ -1342,6 +1342,18 @@ async function start() {
     search.placeholder = "ابحث عن منتج...";
 
     search.addEventListener("input",() => {
+      const command = search.value.trim().toLocaleLowerCase("en-US");
+      if (command === "/version") {
+        const version = "v1.0.0";
+        const host = location.hostname.toLowerCase();
+        const isDemo = host === "localhost" || host === "127.0.0.1" ||
+          host.endsWith(".pages.dev") || /(^|[.-])(demo|staging|preview)([.-]|$)/.test(host);
+        activeSearch = "";
+        search.value = "";
+        applyFilters();
+        toast(isDemo ? "نسخة تجريبية — إصدار الموقع " + version : "إصدار الموقع " + version);
+        return;
+      }
       activeSearch = normalizeSearchText(search.value);
       applyFilters();
     });
