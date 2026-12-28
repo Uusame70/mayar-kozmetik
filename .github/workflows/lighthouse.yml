@@ -1,0 +1,94 @@
+name: MAYAR Lighthouse Audit
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: Mobile and desktop performance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Lighthouse
+        run: npm install --no-save lighthouse
+
+      - name: Run mobile Lighthouse
+        run: |
+          mkdir -p lighthouse-reports
+          npx lighthouse https://mayarkozmetik.com/ \
+            --chrome-flags="--headless --no-sandbox" \
+            --form-factor=mobile \
+            --throttling-method=simulate \
+            --only-categories=performance,accessibility,best-practices,seo \
+            --output=json --output=html \
+            --output-path=./lighthouse-reports/mobile
+
+      - name: Run desktop Lighthouse
+        run: |
+          npx lighthouse https://mayarkozmetik.com/ \
+            --chrome-flags="--headless --no-sandbox" \
+            --preset=desktop \
+            --only-categories=performance,accessibility,best-practices,seo \
+            --output=json --output=html \
+            --output-path=./lighthouse-reports/desktop
+
+      - name: Add metrics to job summary
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const metrics = [
+            ['first-contentful-paint', 'FCP', 's'],
+            ['largest-contentful-paint', 'LCP', 's'],
+            ['cumulative-layout-shift', 'CLS', ''],
+            ['total-blocking-time', 'TBT', 'ms'],
+            ['speed-index', 'Speed Index', 's']
+          ];
+          const lines = ['## MAYAR KOZMETIK — Lighthouse sonuçları', '', '| Cihaz | Performans | FCP | LCP | CLS | TBT | Speed Index |', '|---|---:|---:|---:|---:|---:|---:|'];
+          for (const device of ['mobile', 'desktop']) {
+            const file = path.join('lighthouse-reports', device + '.report.json');
+            if (!fs.existsSync(file)) {
+              lines.push('| ' + device + ' | Test sonucu yok | — | — | — | — | — |');
+              continue;
+            }
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const a = report.audits || {};
+            const score = report.categories?.performance?.score;
+            const value = id => {
+              const n = a[id]?.numericValue;
+              if (typeof n !== 'number') return '—';
+              return id === 'cumulative-layout-shift' ? n.toFixed(3) :
+                id === 'total-blocking-time' ? Math.round(n) + ' ms' : (n / 1000).toFixed(2) + ' s';
+            };
+            lines.push('| ' + device + ' | ' + (score == null ? '—' : Math.round(score * 100) + '/100') +
+              ' | ' + value('first-contentful-paint') + ' | ' + value('largest-contentful-paint') +
+              ' | ' + value('cumulative-layout-shift') + ' | ' + value('total-blocking-time') +
+              ' | ' + value('speed-index') + ' |');
+          }
+          lines.push('', '> INP laboratuvar Lighthouse ölçümünden doğrudan alınmaz. Gerçek kullanıcı INP verisi için PageSpeed Insights / CrUX alan verisi gerekir.');
+          lines.push('', 'Detaylı JSON ve HTML raporları bu çalıştırmanın Lighthouse-artifacts çıktısına eklenir.');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          NODE
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mayar-lighthouse-reports
+          path: lighthouse-reports/
+          if-no-files-found: warn
+          retention-days: 14
