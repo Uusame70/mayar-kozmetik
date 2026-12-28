@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAYAR KOZMETIK | إحصائيات الزوار</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--wine:#4a1729;--gold:#c9a45c;--paper:#faf8f5;--ink:#2b2023}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px Arial,sans-serif;direction:rtl;text-align:right}
+.wrap{max-width:1200px;margin:auto;padding:24px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+.head h1{color:var(--wine);margin:0}.sub{color:#776b6d;margin:8px 0 22px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.card,.panel{background:white;border:1px solid #eee5e0;border-radius:14px;padding:17px;box-shadow:0 4px 18px #4a17290b}
+.card small{color:#887d7e}.num{font-size:30px;font-weight:800;color:var(--wine);margin-top:8px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:18px}
+.panel{overflow:auto}.panel h2{font-size:18px;color:var(--wine);margin:0 0 13px}
+table{border-collapse:collapse;width:100%;min-width:480px}
+th,td{text-align:right;padding:10px;border-bottom:1px solid #f0e9e5;font-size:13px}
+th{color:#78676a;background:#fcfaf8}
+button{background:var(--wine);color:white;border:0;padding:10px 16px;border-radius:9px;cursor:pointer}
+.status{margin:16px 0;color:#8b283e}.muted{color:#84797b;font-size:12px;line-height:1.8}
+.login{max-width:380px;margin:12vh auto}.login input{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:7px 0 14px;text-align:right}
+@media(max-width:760px){.wrap{padding:14px}.cols{grid-template-columns:1fr}.num{font-size:25px}}
+</style>
+</head>
+<nav class="mayar-quick-nav" aria-label="روابط التنقل">
+<a href="/" data-mayar-link="home">المتجر</a><a href="/admin/" data-mayar-link="admin">لوحة الإدارة</a>
+</nav>
+<style>
+.mayar-quick-nav{position:fixed;top:14px;left:14px;z-index:9999;display:flex;gap:8px;flex-wrap:wrap}
+.mayar-quick-nav a{display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border:1px solid #c49a53;border-radius:10px;background:#fff;color:#4a1729;text-decoration:none;font:600 13px Tahoma,Arial,sans-serif;box-shadow:0 3px 12px #24152112}
+.mayar-quick-nav a:hover{background:#4a1729;color:#fff}
+@media(max-width:600px){.mayar-quick-nav{top:8px;left:8px;gap:5px}.mayar-quick-nav a{padding:6px 9px;font-size:11px}}
+</style>
+<script>
+(()=>{const base=location.hostname.endsWith('github.io')?'/anon/':'/';document.querySelectorAll('[data-mayar-link]').forEach(a=>{a.href=base+(a.dataset.mayarLink==='home'?'':a.dataset.mayarLink==='admin'?'admin/':'');});})();
+</script>
+<body>
+<main class="wrap">
+<div class="head"><div><h1>MAYAR KOZMETIK</h1><div class="sub">لوحة إحصائيات الزوار والمنتجات · آخر 30 يوماً</div></div><button id="refresh" hidden>تحديث البيانات</button></div>
+<div id="status" class="status">جارٍ التحقق من تسجيل الدخول...</div>
+<section id="login" class="panel login" hidden>
+<h2>دخول المدير</h2>
+<label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" dir="ltr">
+<label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password">
+<button id="signIn">تسجيل الدخول</button>
+</section>
+<section id="dashboard" hidden>
+<div class="cards">
+<div class="card"><small>إجمالي الزيارات</small><div class="num" id="visits">—</div></div>
+<div class="card"><small>المتصفحات الفريدة</small><div class="num" id="unique">—</div></div>
+<div class="card"><small>مجموعات عناوين IP (تقريباً)</small><div class="num" id="ipgroups">—</div></div>
+<div class="card"><small>مشاهدات المنتجات</small><div class="num" id="views">—</div></div>
+<div class="card"><small>متوسط وقت تحميل الصفحة</small><div class="num" id="load">—</div></div>
+</div>
+<div class="cols">
+<section class="panel"><h2>المنتجات الأكثر مشاهدة</h2><table><thead><tr><th>المنتج</th><th>عدد المشاهدات</th><th>متوسط مدة التصفح</th></tr></thead><tbody id="products"></tbody></table></section>
+<section class="panel"><h2>أحدث الزوار</h2><table><thead><tr><th>الزائر</th><th>ملخص IP</th><th>الجهاز</th><th>المنتجات / المدة</th></tr></thead><tbody id="visitors"></tbody></table></section>
+</div>
+<p class="muted">لا يتم حفظ عناوين IP الأصلية؛ بل يتم إنشاء ملخص مشفّر باستخدام مفتاح سري. هوية الزائر اسم مستعار خاص بجلسة المتصفح، ولا يمكن دمج الزيارات من أجهزة مختلفة. وقد يستخدم أشخاص مختلفون عنوان IP نفسه. مدد التصفح تقديرية. يجب عرض إشعار الخصوصية المناسب والامتثال لمتطلبات KVKK والحصول على الموافقة الصريحة عند الحاجة.</p>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://mbzwxfyjqlfxdzadofbf.supabase.co",KEY="sb_publishable_JmjCfGzzpAraLjHB0AaoHQ_xKfZI6lY",ENDPOINT=SUPABASE_URL+"/functions/v1/mayar-analytics",sb=window.supabase.createClient(SUPABASE_URL,KEY),$=id=>document.getElementById(id);
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function load(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){$("dashboard").hidden=true;$("login").hidden=false;$("refresh").hidden=true;$("status").textContent="سجّل الدخول بحساب المدير لعرض الإحصائيات.";return}
+ $("login").hidden=true;$("dashboard").hidden=false;$("refresh").hidden=false;$("status").textContent="جارٍ تحميل البيانات...";
+ const r=await fetch(ENDPOINT,{headers:{apikey:KEY,Authorization:"Bearer "+session.access_token}});
+ const d=await r.json();if(!r.ok)throw Error(d.error||"تعذّر تحميل الإحصائيات");
+ $("visits").textContent=d.summary.visits.toLocaleString("ar");
+ $("unique").textContent=d.summary.unique_visitors.toLocaleString("ar");
+ $("ipgroups").textContent=d.summary.ip_groups.toLocaleString("ar");
+ $("views").textContent=d.summary.product_views.toLocaleString("ar");
+ $("load").textContent=d.summary.avg_load_ms==null?"—":(d.summary.avg_load_ms/1000).toFixed(2)+" ثانية";
+ $("products").innerHTML=d.products.map(x=>"<tr><td>"+esc(x.name)+"</td><td>"+x.views.toLocaleString("ar")+"</td><td>"+(x.avg_seconds==null?"—":x.avg_seconds+" ثانية")+"</td></tr>").join("")||"<tr><td colspan=3>لا توجد بيانات حتى الآن</td></tr>";
+ $("visitors").innerHTML=d.visitors.map(x=>"<tr><td>"+esc(x.visitor_id.slice(0,12))+"</td><td>"+esc((x.ip_hash||"").slice(0,12))+"</td><td>"+esc(({mobile:"هاتف",tablet:"جهاز لوحي",desktop:"كمبيوتر"})[x.device]||"—")+"</td><td>"+x.products.map(p=>esc(p.name)+" ("+(p.duration_ms==null?"—":Math.round(p.duration_ms/1000)+" ثانية")+")").join("<br>")+"</td></tr>").join("")||"<tr><td colspan=4>لا توجد بيانات حتى الآن</td></tr>";
+ $("status").textContent="آخر تحديث: "+new Date(d.generated_at).toLocaleString("ar");
+}
+$("signIn").onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("status").textContent="تعذّر تسجيل الدخول: "+error.message;return}load().catch(e=>$("status").textContent=e.message)};
+$("refresh").onclick=()=>load().catch(e=>$("status").textContent=e.message);
+load().catch(e=>$("status").textContent=e.message);
+</script>
+</body>
+</html>
