@@ -23,6 +23,7 @@ let perfumeSizes = [];
 let perfumeBottles = [];
 let freeShippingThreshold = null;
 let perfumePrices = [];
+let perfumeSizeIntensities = [];
 let perfumeGroups = [];
 let db = null;
 
@@ -711,7 +712,9 @@ function details(id) {
   const isPerfume = p.type === "perfume";
   const intensityOptions = isPerfume ? perfumeIntensities.filter(x => x.active !== false) : [];
   const sizeOptions = isPerfume ? perfumeSizes.filter(x => x.active !== false) : [];
-  const defaultIntensity = String(p.defaultIntensityId || intensityOptions[0]?.id || "");
+  const intensityOptionsForSize = sizeId => {const ids=perfumeSizeIntensities.filter(x=>String(x.size_id)===String(sizeId)).map(x=>String(x.intensity_id));return intensityOptions.filter(x=>ids.includes(String(x.id)));};
+  const initialIntensityOptions=intensityOptionsForSize(p.defaultSizeId || sizeOptions[0]?.id);
+  const defaultIntensity = String((initialIntensityOptions.some(x=>String(x.id)===String(p.defaultIntensityId))?p.defaultIntensityId:initialIntensityOptions[0]?.id) || "");
   const defaultSize = String(p.defaultSizeId || sizeOptions[0]?.id || "");
   let selectedBottleId = "";
   const getBasePrice = () => perfumePrices.find(x =>
@@ -753,7 +756,7 @@ function details(id) {
     ${isPerfume ? `
       <label class="mayar-option-label" for="mayarIntensity">تركيز العطر</label>
       <select id="mayarIntensity" class="mayar-option">
-        ${intensityOptions.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===defaultIntensity?"selected":""}>${esc(x.name)}</option>`).join("")}
+        ${initialIntensityOptions.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===defaultIntensity?"selected":""}>${esc(x.name)}</option>`).join("")}
       </select>
       <label class="mayar-option-label" for="mayarSize">حجم العبوة</label>
       <select id="mayarSize" class="mayar-option">
@@ -788,6 +791,8 @@ function details(id) {
     };
     $("#mayarIntensity")?.addEventListener("change", updatePrice);
     $("#mayarSize")?.addEventListener("change", () => {
+      const select=$("#mayarIntensity"),allowed=intensityOptionsForSize($("#mayarSize")?.value);
+      if(select){const previous=select.value;select.innerHTML=allowed.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");if(allowed.some(x=>String(x.id)===String(previous)))select.value=previous;else select.value=String(allowed[0]?.id||"");}
       renderBottles();
       updatePrice();
     });
@@ -1480,6 +1485,7 @@ async function start() {
         db.from("perfume_intensities").select("id,name,active,sort_order").eq("active",true).order("sort_order"),
         db.from("perfume_sizes").select("id,label,active,sort_order").eq("active",true).order("sort_order"),
         db.from("perfume_prices").select("id,perfume_id,intensity_id,size_id,price"),
+        db.from("perfume_size_intensities").select("size_id,intensity_id"),
         db.from("perfume_bottles").select("id,name,size_id,image_url,price_diff,active,sort_order").eq("active",true).order("sort_order")
       ])
     ]);
@@ -1494,7 +1500,7 @@ async function start() {
       freeShippingThreshold = Number(threshold) > 0 ? Number(threshold) : null;
     }
     updateOrderBar();
-    const [c,p,groupsResult,i,z,pr,bottleResult] = catalogResults;
+    const [c,p,groupsResult,i,z,pr,sizeIntensityResult,bottleResult] = catalogResults;
 
     for (const result of [c,p,i,z,pr]) {
       if (result.error) throw result.error;
@@ -1517,6 +1523,7 @@ async function start() {
     perfumeIntensities = i.data || [];
     perfumeSizes = z.data || [];
     perfumePrices = pr.data || [];
+    perfumeSizeIntensities = sizeIntensityResult?.error ? [] : (sizeIntensityResult?.data || []);
     perfumeBottles = bottleResult?.error ? [] : (bottleResult?.data || []);
     if (bottleResult?.error) console.warn("Şişe seçenekleri yüklenemedi:", bottleResult.error);
     // Index prices once instead of searching the full price list for every perfume.
