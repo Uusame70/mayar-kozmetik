@@ -713,10 +713,26 @@ function details(id) {
   const isPerfume = p.type === "perfume";
   const intensityOptions = isPerfume ? perfumeIntensities.filter(x => x.active !== false) : [];
   const sizeOptions = isPerfume ? perfumeSizes.filter(x => x.active !== false) : [];
-  const intensityOptionsForSize = sizeId => {const ids=perfumeSizeIntensities.filter(x=>String(x.size_id)===String(sizeId)).map(x=>String(x.intensity_id));return intensityOptions.filter(x=>ids.includes(String(x.id)));};
-  const initialIntensityOptions=intensityOptionsForSize(p.defaultSizeId || sizeOptions[0]?.id);
-  const defaultIntensity = String((initialIntensityOptions.some(x=>String(x.id)===String(p.defaultIntensityId))?p.defaultIntensityId:initialIntensityOptions[0]?.id) || "");
-  const defaultSize = String(p.defaultSizeId || sizeOptions[0]?.id || "");
+  // A customer may only select combinations that have an actual price row
+  // for this exact perfume. Global size/intensity mappings alone are not enough.
+  const availablePriceRows = isPerfume ? perfumePrices.filter(x =>
+    String(x.perfume_id) === String(p.sourceId) &&
+    intensityOptions.some(v => String(v.id) === String(x.intensity_id)) &&
+    sizeOptions.some(v => String(v.id) === String(x.size_id))
+  ) : [];
+  const intensityOptionsForSize = sizeId => {
+    const ids = new Set(availablePriceRows.filter(x => String(x.size_id) === String(sizeId)).map(x => String(x.intensity_id)));
+    return intensityOptions.filter(x => ids.has(String(x.id)));
+  };
+  const sizeOptionsForIntensity = intensityId => {
+    const ids = new Set(availablePriceRows.filter(x => String(x.intensity_id) === String(intensityId)).map(x => String(x.size_id)));
+    return sizeOptions.filter(x => ids.has(String(x.id)));
+  };
+  const preferredRow = availablePriceRows.find(x =>
+    String(x.size_id) === String(p.defaultSizeId) && String(x.intensity_id) === String(p.defaultIntensityId)
+  ) || availablePriceRows.find(x => String(x.size_id) === String(p.defaultSizeId)) || availablePriceRows[0];
+  const defaultSize = String(preferredRow?.size_id || "");
+  const defaultIntensity = String(preferredRow?.intensity_id || "");
   let selectedBottleId = "";
   const getBasePrice = () => perfumePrices.find(x =>
     String(x.perfume_id) === String(p.sourceId) &&
@@ -757,11 +773,11 @@ function details(id) {
     ${isPerfume ? `
       <label class="mayar-option-label" for="mayarIntensity">تركيز العطر</label>
       <select id="mayarIntensity" class="mayar-option">
-        ${initialIntensityOptions.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===defaultIntensity?"selected":""}>${esc(x.name)}</option>`).join("")}
+        ${intensityOptionsForSize(defaultSize).map(x=>`<option value="${esc(x.id)}" ${String(x.id)===defaultIntensity?"selected":""}>${esc(x.name)}</option>`).join("")}
       </select>
       <label class="mayar-option-label" for="mayarSize">حجم العبوة</label>
       <select id="mayarSize" class="mayar-option">
-        ${sizeOptions.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===defaultSize?"selected":""}>${esc(x.label||x.name)}</option>`).join("")}
+        ${sizeOptionsForIntensity(defaultIntensity).map(x=>`<option value="${esc(x.id)}" ${String(x.id)===defaultSize?"selected":""}>${esc(x.label||x.name)}</option>`).join("")}
       </select>
       <div id="mayarBottleWrap" class="mayar-bottle-wrap" hidden>
         <label class="mayar-option-label">اختر شكل العبوة</label>
@@ -792,10 +808,22 @@ function details(id) {
       const addButton = $("#mayarContent .mayar-add");
       if (addButton) addButton.disabled = !validPrice || !validBottle;
     };
-    $("#mayarIntensity")?.addEventListener("change", updatePrice);
+    const refreshSelect = (select, options, labelOf, preferred) => {
+      if (!select) return "";
+      const previous = String(select.value || "");
+      const next = options.some(x => String(x.id) === previous) ? previous :
+        (options.some(x => String(x.id) === String(preferred)) ? String(preferred) : String(options[0]?.id || ""));
+      select.innerHTML = options.map(x => `<option value="${esc(x.id)}">${esc(labelOf(x))}</option>`).join("");
+      select.value = next;
+      return next;
+    };
+    $("#mayarIntensity")?.addEventListener("change", () => {
+      refreshSelect($("#mayarSize"), sizeOptionsForIntensity($("#mayarIntensity")?.value), x => x.label || x.name, defaultSize);
+      renderBottles();
+      updatePrice();
+    });
     $("#mayarSize")?.addEventListener("change", () => {
-      const select=$("#mayarIntensity"),allowed=intensityOptionsForSize($("#mayarSize")?.value);
-      if(select){const previous=select.value;select.innerHTML=allowed.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");if(allowed.some(x=>String(x.id)===String(previous)))select.value=previous;else select.value=String(allowed[0]?.id||"");}
+      refreshSelect($("#mayarIntensity"), intensityOptionsForSize($("#mayarSize")?.value), x => x.name, defaultIntensity);
       renderBottles();
       updatePrice();
     });
@@ -1353,7 +1381,7 @@ async function start() {
     search.addEventListener("input",() => {
       const command = search.value.trim().toLocaleLowerCase("en-US");
       if (command === "/version") {
-        const version = "v1.0.2";
+        const version = "v1.0.3";
         const host = location.hostname.toLowerCase();
         const isDemo = host === "localhost" || host === "127.0.0.1" ||
           host.endsWith(".pages.dev") || /(^|[.-])(demo|staging|preview)([.-]|$)/.test(host);
