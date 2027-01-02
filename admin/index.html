@@ -1126,8 +1126,9 @@ async function loadSizesManager(){
 function renderSizesManager(){
  const host=$('sizesRows');host.innerHTML='';
  if(!managedPerfumeSizes.length){host.innerHTML='<div class="price-empty">لا توجد أحجام مسجلة بعد.</div>';return;}
- managedPerfumeSizes.forEach(size=>{
-  const row=document.createElement('div');row.className='price-row';row.style.gridTemplateColumns='1fr auto auto auto';
+ managedPerfumeSizes.forEach((size,index)=>{
+  const row=document.createElement('div');row.className='price-row';row.style.gridTemplateColumns='34px 1fr auto auto auto';row.dataset.sizeId=String(size.id);
+  const handle=document.createElement('button');handle.type='button';handle.className='btn light';handle.textContent='=';handle.title='اسحب لترتيب الحجم';handle.setAttribute('aria-label','اسحب لتغيير ترتيب الحجم');handle.draggable=true;handle.style.cssText='cursor:grab;touch-action:none;font-weight:800;font-size:18px;padding:5px 10px';
   const name=document.createElement('strong');name.textContent=size.label||('ID '+size.id);
   const status=document.createElement('span');status.className='pill'+(size.active===false?' off':'');status.textContent=size.active===false?'متوقف':'نشط';
   const edit=document.createElement('button');edit.className='btn light';edit.textContent='تعديل';edit.onclick=async()=>{
@@ -1141,9 +1142,27 @@ function renderSizesManager(){
    if(!confirm('هل تريد حذف هذا الحجم؟ إذا كان مرتبطاً بأسعار أو عبوات فقد تمنع قاعدة البيانات الحذف.'))return;
    const {error}=await client.from('perfume_sizes').delete().eq('id',size.id);if(error){$('sizesManagerError').textContent='تعذّر حذف الحجم: '+error.message;return;}toast('تم حذف الحجم.');await loadSizesManager();
   };
-  row.append(name,status,edit,toggle,del);host.append(row);
+  handle.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',String(size.id));e.dataTransfer.effectAllowed='move';row.style.opacity='.45';});
+  handle.addEventListener('dragend',()=>{row.style.opacity='';host.querySelectorAll('.price-row').forEach(el=>el.style.outline='');});
+  row.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='move';row.style.outline='2px dashed var(--gold,#b28a43)';});
+  row.addEventListener('dragleave',()=>{row.style.outline='';});
+  row.addEventListener('drop',async e=>{
+   e.preventDefault();row.style.outline='';
+   const draggedId=e.dataTransfer.getData('text/plain');if(!draggedId||draggedId===String(size.id))return;
+   const from=managedPerfumeSizes.findIndex(x=>String(x.id)===draggedId),to=managedPerfumeSizes.findIndex(x=>String(x.id)===String(size.id));if(from<0||to<0)return;
+   const reordered=[...managedPerfumeSizes];const [moved]=reordered.splice(from,1);reordered.splice(to,0,moved);
+   host.querySelectorAll('button').forEach(b=>b.disabled=true);$('sizesManagerError').textContent='جارٍ حفظ الترتيب…';
+   for(let n=0;n<reordered.length;n++){
+    const {error}=await client.from('perfume_sizes').update({sort_order:(n+1)*10}).eq('id',reordered[n].id);
+    if(error){$('sizesManagerError').textContent='تعذّر حفظ الترتيب: '+error.message;await loadSizesManager();return;}
+   }
+   managedPerfumeSizes=reordered.map((x,n)=>({...x,sort_order:(n+1)*10}));
+   $('sizesManagerError').textContent='';toast('تم حفظ ترتيب أحجام العبوات.');renderSizesManager();
+  });
+  row.append(handle,name,status,edit,toggle,del);host.append(row);
  });
 }
+
 async function addManagedPerfumeSize(){
  const input=$('newSizeLabel'),label=input.value.trim();$('sizesManagerError').textContent='';
  if(!label){$('sizesManagerError').textContent='اكتب حجم العبوة أولاً.';return;}
