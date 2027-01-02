@@ -339,6 +339,7 @@ function styles() {
     #mayarLayer.open{display:flex}
     .mayar-box{background:#fff;color:#211b20;border-radius:16px;padding:22px;width:min(760px,100%);max-height:92vh;overflow:auto;position:relative;direction:rtl;text-align:right}
     .mayar-x{float:left;border:0;border-radius:50%;width:35px;height:35px;font-size:22px;cursor:pointer;background:#f5eeee}
+    .mayar-close-bottom{display:block;width:100%;min-height:42px;margin-top:12px;border:1px solid #d9bd83;border-radius:9px;background:#fffaf3;color:#4a1729;font:inherit;font-weight:800;cursor:pointer}
     .mayar-detail{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;direction:rtl}
     .mayar-detail img{width:100%;height:300px;object-fit:contain;background:#faf8f6}
     .mayar-detail h2{font-size:24px;line-height:1.5}
@@ -772,7 +773,9 @@ function details(id) {
       <button class="mayar-add" data-do="add" data-id="${esc(id)}">أضف إلى السلة</button>
       <button class="mayar-fav" data-do="fav" data-id="${esc(id)}">♡ المفضلة</button>
       <button class="mayar-copy-link" data-do="copy-link" data-id="${esc(id)}">نسخ رابط المنتج</button>
-    </div></div></div>`);
+    </div>
+    <button class="mayar-close-bottom" type="button" data-do="close">Kapat</button>
+    </div></div>`);
   if (isPerfume) {
     const updatePrice = () => {
       const row = getBasePrice();
@@ -1251,6 +1254,7 @@ function bind() {
       const id = button.dataset.id;
       const action = button.dataset.do;
 
+      if (action === "close") close();
       if (action === "add") add(id, {
         intensityId: $("#mayarIntensity")?.value,
         sizeId: $("#mayarSize")?.value,
@@ -1349,7 +1353,7 @@ async function start() {
     search.addEventListener("input",() => {
       const command = search.value.trim().toLocaleLowerCase("en-US");
       if (command === "/version") {
-        const version = "v1.0.0";
+        const version = "v1.0.1";
         const host = location.hostname.toLowerCase();
         const isDemo = host === "localhost" || host === "127.0.0.1" ||
           host.endsWith(".pages.dev") || /(^|[.-])(demo|staging|preview)([.-]|$)/.test(host);
