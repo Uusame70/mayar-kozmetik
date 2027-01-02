@@ -268,7 +268,7 @@ table{min-width:650px}
 <div class="field"><label>السعر (₺)</label><input id="price" type="number" min="0" step="0.01" placeholder="0"></div>
 <div class="field" id="originalWrap"><label>السعر السابق (₺)</label><input id="originalPrice" type="number" min="0" step="0.01" placeholder="اختياري"></div>
 <div class="field span2 hidden" id="genderWrap"><label>مجموعة العطر</label><select id="genderId" required><option value="">اختر المجموعة</option></select><div class="hint">اختر: عطور رجالية أو عطور نسائية أو عطور للجنسين.</div></div><div class="field span2 hidden" id="perfumePricesWrap"><label>أسعار العطر حسب التركيز وحجم العبوة</label><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><p class="hint" style="margin:0">أدخل سعر كل تركيز وحجم لهذا العطر.</p><button id="quickAddPerfumeSizeBtn" class="btn light" type="button">＋ إضافة حجم جديد</button></div><div id="perfumeIntensityPrices" class="intensity-price-grid"><div class="price-empty">جارٍ تحميل الأسعار…</div></div><div id="perfumePricesError" class="error"></div></div>
-<div class="field span2" id="categoryWrap"><label>اختر المجموعة / الفئة</label><input id="category" type="hidden"><details class="category-picker" id="categoryPicker"><summary><span>عرض المجموعات واختيار مجموعة</span><span id="categorySelectedLabel">لم يتم الاختيار</span></summary><div class="category-picker-body"><input id="categorySearch" class="category-search" type="search" placeholder="ابحث عن مجموعة..." autocomplete="off"><div id="categoryOptions" class="category-check-list"></div></div></details><div class="hint">يمكنك فتح القائمة والبحث ثم تحديد مجموعة واحدة.</div></div>
+<div class="field span2" id="categoryWrap"><label>اختر المجموعات / الفئات</label><input id="category" type="hidden"><details class="category-picker" id="categoryPicker"><summary><span>عرض المجموعات واختيار أكثر من مجموعة</span><span id="categorySelectedLabel">لم يتم الاختيار</span></summary><div class="category-picker-body"><input id="categorySearch" class="category-search" type="search" placeholder="ابحث عن مجموعة..." autocomplete="off"><div id="categoryOptions" class="category-check-list"></div></div></details><div class="hint">يمكنك تحديد عدة مجموعات للمنتج نفسه، وإلغاء تحديد أي مجموعة بالضغط عليها مرة أخرى.</div></div>
 <div class="field span2">
 <label>صورة المنتج</label>
 <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp">
@@ -553,7 +553,7 @@ td.append(prod);
 
 const cat=document.createElement('td');
 cat.dataset.label='الفئة';
-cat.textContent=kind==='cosmetics'?(p.category||'—'):'عطر';
+cat.textContent=kind==='cosmetics'?(String(p.category||'').split(/[,،;|]+/).map(x=>x.trim()).filter(Boolean).join('، ')||'—'):'عطر';
 
 const price=document.createElement('td');
 price.dataset.label='السعر';
@@ -620,22 +620,28 @@ render();
 
 function populateCategoryOptions(selected=''){
  const host=$('categoryOptions'),value=$('category'),search=$('categorySearch'),selectedLabel=$('categorySelectedLabel');
- const categories=[...new Set(cosmetics.map(item=>(item.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
- if(selected&&!categories.includes(selected))categories.push(selected);
- value.value=selected||'';selectedLabel.textContent=selected||'لم يتم الاختيار';host.innerHTML='';
+ const categories=[...new Set(cosmetics.flatMap(item=>String(item.category||'').split(/[,،;|]+/).map(x=>x.trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b,'ar'));
+ const selectedValues=()=>String(value.value||'').split(/[,،;|]+/).map(x=>x.trim()).filter(Boolean);
+ String(selected||'').split(/[,،;|]+/).map(x=>x.trim()).filter(Boolean).forEach(category=>{if(!categories.includes(category))categories.push(category);});
+ value.value=[...new Set(String(selected||'').split(/[,،;|]+/).map(x=>x.trim()).filter(Boolean))].join(', ');
+ const updateSelectedLabel=()=>{const chosen=selectedValues();selectedLabel.textContent=chosen.length?chosen.join('، '):'لم يتم الاختيار';};
+ updateSelectedLabel();host.innerHTML='';
  if(!categories.length){host.innerHTML='<div class="category-empty">لا توجد مجموعات محفوظة بعد.</div>';return;}
  const render=()=>{
   const q=(search.value||'').trim().toLocaleLowerCase('ar');
+  const chosen=selectedValues();
   host.innerHTML='';
   const filtered=categories.filter(category=>category.toLocaleLowerCase('ar').includes(q));
   if(!filtered.length){host.innerHTML='<div class="category-empty">لا توجد نتائج مطابقة.</div>';return;}
   filtered.forEach(category=>{
-   const label=document.createElement('label');label.className='category-check-item'+(category===value.value?' selected':'');
-   const input=document.createElement('input');input.type='checkbox';input.checked=category===value.value;input.value=category;
+   const label=document.createElement('label');label.className='category-check-item'+(chosen.includes(category)?' selected':'');
+   const input=document.createElement('input');input.type='checkbox';input.checked=chosen.includes(category);input.value=category;
    input.addEventListener('change',()=>{
-    value.value=input.checked?category:'';
-    selectedLabel.textContent=value.value||'لم يتم الاختيار';
-    host.querySelectorAll('.category-check-item').forEach(item=>{const box=item.querySelector('input');if(box!==input)box.checked=false;item.classList.toggle('selected',box.checked);});
+    const next=new Set(selectedValues());
+    if(input.checked)next.add(category);else next.delete(category);
+    value.value=[...next].join(', ');
+    updateSelectedLabel();
+    label.classList.toggle('selected',input.checked);
    });
    const text=document.createElement('span');text.textContent=category;label.append(input,text);host.append(label);
   });
