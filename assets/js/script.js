@@ -1353,7 +1353,7 @@ async function start() {
     search.addEventListener("input",() => {
       const command = search.value.trim().toLocaleLowerCase("en-US");
       if (command === "/version") {
-        const version = "v1.0.1";
+        const version = "v1.0.2";
         const host = location.hostname.toLowerCase();
         const isDemo = host === "localhost" || host === "127.0.0.1" ||
           host.endsWith(".pages.dev") || /(^|[.-])(demo|staging|preview)([.-]|$)/.test(host);
